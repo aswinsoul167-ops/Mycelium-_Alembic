@@ -6,6 +6,7 @@
   const hudMoves = document.getElementById("hud-moves");
   const hudPurity = document.getElementById("hud-purity");
   const hudHeat = document.getElementById("hud-heat");
+  const hudBest = document.getElementById("hud-best");
   const levelBrief = document.getElementById("level-brief");
 
   const overlay = document.getElementById("overlay");
@@ -120,6 +121,28 @@
     if (!btn) return;
     btn.textContent = soundEnabled ? "SFX: On (M)" : "SFX: Off (M)";
     btn.classList.toggle("active", !soundEnabled);
+  }
+
+  const BEST_KEY = "myco-alembic-best";
+  function loadBestScores() {
+    try {
+      return JSON.parse(localStorage.getItem(BEST_KEY) || "{}");
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function recordBestScore(stageId, movesLeft) {
+    const scores = loadBestScores();
+    const prev = scores[stageId];
+    if (prev === undefined || movesLeft > prev) {
+      scores[stageId] = movesLeft;
+      try {
+        localStorage.setItem(BEST_KEY, JSON.stringify(scores));
+      } catch (_) {}
+      return true;
+    }
+    return false;
   }
 
   function playTone(freq, duration = 0.09, type = "sine", gainVal = 0.06, slideTo = null) {
@@ -255,6 +278,8 @@
 
     if (lockedCount === state.flasks.length) {
       state.status = "win";
+      const isNewBest = recordBestScore(state.stageId, state.moves);
+      const bestTag = isNewBest ? ` New best: ${state.moves} moves left!` : "";
       playTone(523, 0.14, "triangle", 0.08, 784);
       setTimeout(() => playTone(659, 0.18, "triangle", 0.08, 1046), 110);
       if (state.stageId < TOTAL_STAGES) {
@@ -262,9 +287,9 @@
         const msg = state.stageId === 1
           ? "Basic alembic alignment verified. Ready for the cycling spore finale."
           : "Cycling spores mastered. Enter the Thermal Labyrinth!";
-        showOverlay("win", `Stage ${state.stageId} Isolated`, msg, `Launch Stage ${nextStage}`);
+        showOverlay("win", `Stage ${state.stageId} Isolated`, msg + bestTag, `Launch Stage ${nextStage}`);
       } else {
-        showOverlay("win", "Grove Purified", "All subterranean elixirs isolated without thermal rupture!", "Replay Stage 1");
+        showOverlay("win", "Grove Purified", "All subterranean elixirs isolated without thermal rupture!" + bestTag, "Replay Stage 1");
       }
     }
   }
@@ -420,6 +445,11 @@
     const maxTemp = Math.max(0, ...state.flasks.map(f => f.temp));
     hudHeat.textContent = `${Math.round(maxTemp)}%`;
     hudHeat.style.color = maxTemp >= 80 ? "#ff5c6c" : maxTemp >= 60 ? "#f4b942" : "#5be584";
+
+    if (hudBest) {
+      const best = loadBestScores()[state.stageId];
+      hudBest.textContent = best !== undefined ? `${best}` : "—";
+    }
 
     document.getElementById("btn-stage1").classList.toggle("active", state.stageId === 1);
     document.getElementById("btn-stage2").classList.toggle("active", state.stageId === 2);
