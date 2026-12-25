@@ -109,7 +109,8 @@
     links: [],
     spores: [],
     particles: [],
-    floatTexts: []
+    floatTexts: [],
+    history: []
   };
 
   function cloneLevel(id) {
@@ -124,6 +125,7 @@
     state.spores = src.spores.map(s => ({ ...s }));
     state.particles = [];
     state.floatTexts = [];
+    state.history = [];
     levelBrief.textContent = src.brief;
     hideOverlay();
     evaluateMatches(false);
@@ -222,10 +224,34 @@
     return null;
   }
 
+  function pushHistory() {
+    state.history.push({
+      moves: state.moves,
+      selectedId: state.selectedId,
+      flasks: state.flasks.map(f => ({ ...f }))
+    });
+  }
+
+  function undoMove() {
+    if (state.history.length === 0) return;
+    const prev = state.history.pop();
+    state.moves = prev.moves;
+    state.selectedId = prev.selectedId;
+    state.flasks = prev.flasks.map(f => ({ ...f }));
+    state.status = "playing";
+    state.failReason = "";
+    hideOverlay();
+    const f = state.flasks[state.selectedId];
+    if (f) spawnFloat(f.x, f.y - 50, "UNDO", "#9bc4ba");
+    syncHUD();
+  }
+
   function applyAction(kind) {
     if (state.status !== "playing") return;
     const f = state.flasks[state.selectedId];
     if (!f) return;
+
+    pushHistory();
 
     const hitSpore = sporeCollisionOnFlask(f);
     if (hitSpore && kind !== "vent") {
@@ -256,7 +282,10 @@
       const neighbors = state.links
         .filter(([a, b]) => a === f.id || b === f.id)
         .map(([a, b]) => (a === f.id ? b : a));
-      if (neighbors.length === 0) return;
+      if (neighbors.length === 0) {
+        state.history.pop();
+        return;
+      }
       const share = 10;
       const moved = Math.min(share, f.vapor);
       f.vapor = Math.max(0, f.vapor - moved);
@@ -569,6 +598,7 @@
   document.getElementById("btn-stage1").addEventListener("click", () => cloneLevel(1));
   document.getElementById("btn-stage2").addEventListener("click", () => cloneLevel(2));
   document.getElementById("btn-stage3").addEventListener("click", () => cloneLevel(3));
+  document.getElementById("btn-undo").addEventListener("click", () => undoMove());
   document.getElementById("btn-restart").addEventListener("click", () => cloneLevel(state.stageId));
 
   overlayRetry.addEventListener("click", () => cloneLevel(state.stageId));
@@ -599,6 +629,9 @@
     } else if (k === " ") {
       e.preventDefault();
       applyAction("pulse");
+    } else if (k === "z") {
+      e.preventDefault();
+      undoMove();
     } else if (k === "r") {
       cloneLevel(state.stageId);
     }
