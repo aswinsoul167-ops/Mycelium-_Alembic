@@ -1,0 +1,507 @@
+(() => {
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+
+  const hudStage = document.getElementById("hud-stage");
+  const hudMoves = document.getElementById("hud-moves");
+  const hudPurity = document.getElementById("hud-purity");
+  const hudHeat = document.getElementById("hud-heat");
+  const levelBrief = document.getElementById("level-brief");
+
+  const overlay = document.getElementById("overlay");
+  const overlayBadge = document.getElementById("overlay-badge");
+  const overlayTitle = document.getElementById("overlay-title");
+  const overlayDesc = document.getElementById("overlay-desc");
+  const overlayPrimary = document.getElementById("overlay-primary");
+  const overlayRetry = document.getElementById("overlay-retry");
+
+  const inspEmpty = document.getElementById("inspector-empty");
+  const inspContent = document.getElementById("inspector-content");
+  const inspName = document.getElementById("insp-name");
+  const inspVapor = document.getElementById("insp-vapor");
+  const inspTarget = document.getElementById("insp-target");
+  const inspTemp = document.getElementById("insp-temp");
+  const inspTempBar = document.getElementById("insp-temp-bar");
+
+  const LEVELS = {
+    1: {
+      id: 1,
+      name: "Stage 1 — Controlled Grove",
+      moves: 14,
+      brief: "Tutorial room: align Flask A to 65% and Flask B to 80% (±2%) without overheating any flask (≥100°C). Exact matches refund +2 moves. Spores remain dormant.",
+      flasks: [
+        { id: 0, name: "Flask A", x: 220, y: 210, r: 44, vapor: 35, target: 65, temp: 32, locked: false },
+        { id: 1, name: "Flask B", x: 480, y: 360, r: 44, vapor: 50, target: 80, temp: 38, locked: false },
+        { id: 2, name: "Flask C", x: 740, y: 210, r: 44, vapor: 40, target: 40, temp: 28, locked: true }
+      ],
+      links: [
+        [0, 1],
+        [1, 2]
+      ],
+      spores: [
+        { x: 350, y: 295, r: 24, baseX: 350, baseY: 295, ampX: 0, ampY: 0, speed: 0, phase: 0, active: true },
+        { x: 610, y: 295, r: 24, baseX: 610, baseY: 295, ampX: 0, ampY: 0, speed: 0, phase: 0, active: true }
+      ]
+    },
+    2: {
+      id: 2,
+      name: "Stage 2 — Cycling Spore Finale",
+      moves: 15,
+      brief: "High-pressure finale: isolate all 4 flasks to their exact target vapor (±2%) under a strict budget. Dormant spore dead-ends cycle along hyphae lanes—avoid pulsing/condensing into them!",
+      flasks: [
+        { id: 0, name: "Flask A", x: 185, y: 175, r: 42, vapor: 30, target: 75, temp: 44, locked: false },
+        { id: 1, name: "Flask B", x: 420, y: 410, r: 42, vapor: 95, target: 50, temp: 52, locked: false },
+        { id: 2, name: "Flask C", x: 660, y: 175, r: 42, vapor: 20, target: 65, temp: 40, locked: false },
+        { id: 3, name: "Flask D", x: 810, y: 410, r: 42, vapor: 85, target: 45, temp: 48, locked: false }
+      ],
+      links: [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [0, 2]
+      ],
+      spores: [
+        { x: 300, y: 290, r: 25, baseX: 300, baseY: 290, ampX: 42, ampY: 55, speed: 1.4, phase: 0.2, active: true },
+        { x: 545, y: 290, r: 25, baseX: 545, baseY: 290, ampX: 48, ampY: -50, speed: 1.7, phase: 1.8, active: true },
+        { x: 735, y: 295, r: 24, baseX: 735, baseY: 295, ampX: 30, ampY: 45, speed: 1.2, phase: 3.1, active: true }
+      ]
+    }
+  };
+
+  const state = {
+    stageId: 1,
+    moves: 14,
+    selectedId: 0,
+    status: "playing", // "playing" | "win" | "lose"
+    failReason: "",
+    time: 0,
+    flasks: [],
+    links: [],
+    spores: [],
+    particles: [],
+    floatTexts: []
+  };
+
+  function cloneLevel(id) {
+    const src = LEVELS[id];
+    state.stageId = id;
+    state.moves = src.moves;
+    state.selectedId = 0;
+    state.status = "playing";
+    state.failReason = "";
+    state.flasks = src.flasks.map(f => ({ ...f }));
+    state.links = src.links.map(l => [...l]);
+    state.spores = src.spores.map(s => ({ ...s }));
+    state.particles = [];
+    state.floatTexts = [];
+    levelBrief.textContent = src.brief;
+    hideOverlay();
+    evaluateMatches(false);
+    syncHUD();
+  }
+
+  function showOverlay(type, title, desc, primaryLabel) {
+    overlayBadge.textContent = type === "win" ? "STAGE CLEAR" : "CONTAINMENT LOST";
+    overlayBadge.className = type === "win" ? "badge" : "badge fail";
+    overlayTitle.textContent = title;
+    overlayDesc.textContent = desc;
+    overlayPrimary.textContent = primaryLabel;
+    overlay.classList.remove("hidden");
+  }
+
+  function hideOverlay() {
+    overlay.classList.add("hidden");
+  }
+
+  function spawnParticles(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 40 + Math.random() * 90;
+      state.particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0.55 + Math.random() * 0.3,
+        maxLife: 0.85,
+        color
+      });
+    }
+  }
+
+  function spawnFloat(x, y, text, color) {
+    state.floatTexts.push({ x, y, text, color, life: 1.2 });
+  }
+
+  function evaluateMatches(allowRefund = true) {
+    let lockedCount = 0;
+    for (const f of state.flasks) {
+      const exact = Math.abs(f.vapor - f.target) <= 2;
+      if (exact && !f.locked) {
+        f.locked = true;
+        if (allowRefund) {
+          state.moves += 2;
+          spawnFloat(f.x, f.y - 58, "EXACT +2 MOVES", "#38e0b8");
+          spawnParticles(f.x, f.y, "#38e0b8", 18);
+        }
+      } else if (!exact) {
+        f.locked = false;
+      }
+      if (f.locked) lockedCount++;
+    }
+
+    if (lockedCount === state.flasks.length) {
+      state.status = "win";
+      if (state.stageId === 1) {
+        showOverlay("win", "Stage 1 Isolated", "Basic alembic alignment verified. Ready for the cycling spore finale.", "Launch Stage 2");
+      } else {
+        showOverlay("win", "Grove Purified", "All subterranean elixirs isolated without thermal rupture!", "Replay Stage 1");
+      }
+    }
+  }
+
+  function checkLoseConditions() {
+    for (const f of state.flasks) {
+      if (f.temp >= 100) {
+        state.status = "lose";
+        state.failReason = `${f.name} overheated (${Math.round(f.temp)}°C).`;
+        showOverlay("lose", "Flask Overheated", state.failReason, "Next Stage");
+        overlayPrimary.textContent = "Retry Level";
+        return true;
+      }
+    }
+    if (state.status !== "win" && state.moves <= 0) {
+      state.status = "lose";
+      state.failReason = "Move budget exhausted before isolating all elixirs.";
+      showOverlay("lose", "Out of Moves", state.failReason, "Retry Level");
+      return true;
+    }
+    return false;
+  }
+
+  function sporeCollisionOnFlask(flask) {
+    for (const s of state.spores) {
+      if (!s.active) continue;
+      const d = Math.hypot(flask.x - s.x, flask.y - s.y);
+      if (d < flask.r + s.r + 6) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  function applyAction(kind) {
+    if (state.status !== "playing") return;
+    const f = state.flasks[state.selectedId];
+    if (!f) return;
+
+    const hitSpore = sporeCollisionOnFlask(f);
+    if (hitSpore && kind !== "vent") {
+      f.temp = Math.min(115, f.temp + 28);
+      state.moves = Math.max(0, state.moves - 2);
+      spawnFloat(f.x, f.y - 54, "SPORE RUPTURE! +28°C", "#ff5c6c");
+      spawnParticles(f.x, f.y, "#ff5c6c", 22);
+      checkLoseConditions();
+      syncHUD();
+      return;
+    }
+
+    if (kind === "condense_up") {
+      f.vapor = Math.min(100, f.vapor + 15);
+      f.temp = Math.min(120, f.temp + 18);
+      state.moves -= 1;
+      spawnFloat(f.x, f.y - 50, "+15% / +18°C", "#f4b942");
+    } else if (kind === "condense_dn") {
+      f.vapor = Math.max(0, f.vapor - 15);
+      f.temp = Math.min(120, f.temp + 10);
+      state.moves -= 1;
+      spawnFloat(f.x, f.y - 50, "-15% / +10°C", "#f4b942");
+    } else if (kind === "vent") {
+      f.temp = Math.max(15, f.temp - 22);
+      state.moves -= 1;
+      spawnFloat(f.x, f.y - 50, "VENT -22°C", "#5be584");
+    } else if (kind === "pulse") {
+      const neighbors = state.links
+        .filter(([a, b]) => a === f.id || b === f.id)
+        .map(([a, b]) => (a === f.id ? b : a));
+      if (neighbors.length === 0) return;
+      const share = 10;
+      const moved = Math.min(share, f.vapor);
+      f.vapor = Math.max(0, f.vapor - moved);
+      f.temp = Math.min(120, f.temp + 8);
+      const each = moved / neighbors.length;
+      for (const nId of neighbors) {
+        const nf = state.flasks[nId];
+        nf.vapor = Math.min(100, nf.vapor + each);
+        nf.temp = Math.min(120, nf.temp + 5);
+        spawnParticles(nf.x, nf.y, "#5be584", 8);
+      }
+      state.moves -= 1;
+      spawnFloat(f.x, f.y - 50, "HYPHAE PULSE", "#5be584");
+    }
+
+    // Passive slight cooling on non-selected flasks
+    for (const other of state.flasks) {
+      if (other.id !== f.id) {
+        other.temp = Math.max(20, other.temp - 2.5);
+      }
+    }
+
+    evaluateMatches(true);
+    if (state.status === "playing") {
+      checkLoseConditions();
+    }
+    syncHUD();
+  }
+
+  function syncHUD() {
+    hudStage.textContent = `${state.stageId} / 2`;
+    hudMoves.textContent = String(state.moves);
+    hudMoves.style.color = state.moves <= 3 ? "#ff5c6c" : "#e4f3ee";
+
+    const locked = state.flasks.filter(f => f.locked).length;
+    hudPurity.textContent = `${locked} / ${state.flasks.length}`;
+
+    const maxTemp = Math.max(0, ...state.flasks.map(f => f.temp));
+    hudHeat.textContent = `${Math.round(maxTemp)}%`;
+    hudHeat.style.color = maxTemp >= 80 ? "#ff5c6c" : maxTemp >= 60 ? "#f4b942" : "#5be584";
+
+    document.getElementById("btn-stage1").classList.toggle("active", state.stageId === 1);
+    document.getElementById("btn-stage2").classList.toggle("active", state.stageId === 2);
+
+    const f = state.flasks[state.selectedId];
+    if (!f) {
+      inspEmpty.classList.remove("hidden");
+      inspContent.classList.add("hidden");
+    } else {
+      inspEmpty.classList.add("hidden");
+      inspContent.classList.remove("hidden");
+      inspName.textContent = f.name + (f.locked ? " (LOCKED)" : "");
+      inspVapor.textContent = `${Math.round(f.vapor)}%`;
+      inspTarget.textContent = `${f.target}%`;
+      inspTemp.textContent = `${Math.round(f.temp)}°C`;
+      inspTempBar.style.width = `${Math.min(100, Math.max(0, f.temp))}%`;
+    }
+  }
+
+  function update(dt) {
+    state.time += dt;
+
+    for (const s of state.spores) {
+      if (s.speed > 0) {
+        s.x = s.baseX + Math.sin(state.time * s.speed + s.phase) * s.ampX;
+        s.y = s.baseY + Math.cos(state.time * s.speed * 0.8 + s.phase) * s.ampY;
+      }
+      // Subtle dormancy cycle in Stage 2
+      if (state.stageId === 2) {
+        const cycle = Math.sin(state.time * 0.85 + s.phase);
+        s.active = cycle > -0.65;
+      } else {
+        s.active = true;
+      }
+    }
+
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) state.particles.splice(i, 1);
+    }
+
+    for (let i = state.floatTexts.length - 1; i >= 0; i--) {
+      const t = state.floatTexts[i];
+      t.y -= 28 * dt;
+      t.life -= dt;
+      if (t.life <= 0) state.floatTexts.splice(i, 1);
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Subterranean grid glow
+    ctx.strokeStyle = "rgba(56, 224, 184, 0.06)";
+    ctx.lineWidth = 1;
+    for (let x = 0; x < canvas.width; x += 48) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+    }
+    for (let y = 0; y < canvas.height; y += 48) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+    }
+
+    // Hyphae links
+    for (const [a, b] of state.links) {
+      const fa = state.flasks[a];
+      const fb = state.flasks[b];
+      ctx.save();
+      ctx.strokeStyle = "rgba(91, 229, 132, 0.45)";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(fa.x, fa.y);
+      ctx.quadraticCurveTo((fa.x + fb.x) / 2, (fa.y + fb.y) / 2 + 26, fb.x, fb.y);
+      ctx.stroke();
+
+      // Animated pulse dot
+      const t = (state.time * 0.55) % 1;
+      const cx = (1 - t) * (1 - t) * fa.x + 2 * (1 - t) * t * ((fa.x + fb.x) / 2) + t * t * fb.x;
+      const cy = (1 - t) * (1 - t) * fa.y + 2 * (1 - t) * t * ((fa.y + fb.y) / 2 + 26) + t * t * fb.y;
+      ctx.fillStyle = "#5be584";
+      ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // Dormant spore dead-ends
+    for (const s of state.spores) {
+      ctx.save();
+      ctx.globalAlpha = s.active ? 0.95 : 0.32;
+      const grad = ctx.createRadialGradient(s.x, s.y, 4, s.x, s.y, s.r + 12);
+      grad.addColorStop(0, "#ff5c6c");
+      grad.addColorStop(0.6, "rgba(255, 92, 108, 0.35)");
+      grad.addColorStop(1, "rgba(255, 92, 108, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r + 12, 0, Math.PI * 2); ctx.fill();
+
+      ctx.strokeStyle = "#ff5c6c";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "#ffd6db";
+      ctx.font = "bold 10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(s.active ? "SPORE" : "DORMANT", s.x, s.y + 3);
+      ctx.restore();
+    }
+
+    // Alembic flasks
+    for (const f of state.flasks) {
+      const selected = f.id === state.selectedId;
+      ctx.save();
+
+      // Selection halo
+      if (selected) {
+        ctx.strokeStyle = "#38e0b8";
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 9, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // Vapor fill clip
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fillStyle = "#0b1815";
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+
+      const fillH = (f.vapor / 100) * (f.r * 2);
+      ctx.fillStyle = f.locked ? "rgba(56, 224, 184, 0.55)" : "rgba(244, 185, 66, 0.42)";
+      ctx.fillRect(f.x - f.r, f.y + f.r - fillH, f.r * 2, fillH);
+      ctx.restore();
+
+      // Outer glass ring (color reflects temp)
+      ctx.strokeStyle = f.temp >= 80 ? "#ff5c6c" : (f.locked ? "#38e0b8" : "#9bc4ba");
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.stroke();
+
+      // Labels
+      ctx.fillStyle = "#e4f3ee";
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`${Math.round(f.vapor)}%`, f.x, f.y + 3);
+
+      ctx.font = "11px sans-serif";
+      ctx.fillStyle = "#88aba2";
+      ctx.fillText(`${f.name} · Tgt ${f.target}%`, f.x, f.y - f.r - 14);
+      ctx.fillText(`${Math.round(f.temp)}°C`, f.x, f.y + f.r + 18);
+      ctx.restore();
+    }
+
+    // Particles
+    for (const p of state.particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // Floating feedback
+    for (const t of state.floatTexts) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, t.life);
+      ctx.fillStyle = t.color;
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(t.text, t.x, t.y);
+      ctx.restore();
+    }
+  }
+
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // Input handlers
+  canvas.addEventListener("pointerdown", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const sx = (e.clientX - rect.left) * (canvas.width / rect.width);
+    const sy = (e.clientY - rect.top) * (canvas.height / rect.height);
+    for (const f of state.flasks) {
+      if (Math.hypot(sx - f.x, sy - f.y) <= f.r + 10) {
+        state.selectedId = f.id;
+        syncHUD();
+        break;
+      }
+    }
+  });
+
+  document.getElementById("act-condense-up").addEventListener("click", () => applyAction("condense_up"));
+  document.getElementById("act-condense-dn").addEventListener("click", () => applyAction("condense_dn"));
+  document.getElementById("act-vent").addEventListener("click", () => applyAction("vent"));
+  document.getElementById("act-route").addEventListener("click", () => applyAction("pulse"));
+
+  document.getElementById("btn-stage1").addEventListener("click", () => cloneLevel(1));
+  document.getElementById("btn-stage2").addEventListener("click", () => cloneLevel(2));
+  document.getElementById("btn-restart").addEventListener("click", () => cloneLevel(state.stageId));
+
+  overlayRetry.addEventListener("click", () => cloneLevel(state.stageId));
+  overlayPrimary.addEventListener("click", () => {
+    if (state.status === "win") {
+      cloneLevel(state.stageId === 1 ? 2 : 1);
+    } else {
+      cloneLevel(state.stageId);
+    }
+  });
+
+  window.addEventListener("keydown", (e) => {
+    const k = e.key.toLowerCase();
+    if (["1", "2", "3", "4"].includes(k)) {
+      const idx = Number(k) - 1;
+      if (idx < state.flasks.length) {
+        state.selectedId = idx;
+        syncHUD();
+      }
+    } else if (k === "w" || e.key === "ArrowUp") {
+      e.preventDefault();
+      applyAction("condense_up");
+    } else if (k === "s" || e.key === "ArrowDown") {
+      e.preventDefault();
+      applyAction("condense_dn");
+    } else if (k === "c") {
+      applyAction("vent");
+    } else if (k === " ") {
+      e.preventDefault();
+      applyAction("pulse");
+    } else if (k === "r") {
+      cloneLevel(state.stageId);
+    }
+  });
+
+  cloneLevel(1);
+  requestAnimationFrame(loop);
+})();

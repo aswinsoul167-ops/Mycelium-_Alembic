@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Myco-Alembic — Subterranean Condense Simulation</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hud-bar">
+      <div class="brand">
+        <span class="brand-glyph">⬡</span>
+        <div>
+          <h1>MYCO-ALEMBIC</h1>
+          <p class="subtitle">Hyphae-Network Condense Simulation</p>
+        </div>
+      </div>
+
+      <div class="hud-metrics">
+        <div class="metric">
+          <span class="label">Stage</span>
+          <span id="hud-stage" class="value">1 / 2</span>
+        </div>
+        <div class="metric">
+          <span class="label">Moves Left</span>
+          <span id="hud-moves" class="value">14</span>
+        </div>
+        <div class="metric">
+          <span class="label">Purity</span>
+          <span id="hud-purity" class="value">0 / 2</span>
+        </div>
+        <div class="metric">
+          <span class="label">Heat Alert</span>
+          <span id="hud-heat" class="value">0%</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-stage1" class="btn btn-ghost" type="button">Lvl 1</button>
+        <button id="btn-stage2" class="btn btn-ghost" type="button">Lvl 2</button>
+        <button id="btn-restart" class="btn btn-accent" type="button">Restart (R)</button>
+      </div>
+    </header>
+
+    <main class="stage-layout">
+      <section class="canvas-panel">
+        <canvas id="game-canvas" width="960" height="580"></canvas>
+        <div id="overlay" class="overlay hidden">
+          <div class="overlay-card">
+            <div id="overlay-badge" class="badge">STAGE CLEAR</div>
+            <h2 id="overlay-title">Elixir Isolated</h2>
+            <p id="overlay-desc">Vapor fractions condensed without thermal rupture.</p>
+            <div class="overlay-buttons">
+              <button id="overlay-primary" class="btn btn-accent" type="button">Next Stage</button>
+              <button id="overlay-retry" class="btn btn-ghost" type="button">Retry Level</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="inspector-panel">
+        <div class="card">
+          <h2>Objective</h2>
+          <p id="level-brief" class="brief"></p>
+        </div>
+
+        <div class="card">
+          <h2>Selected Flask</h2>
+          <div id="inspector-empty" class="muted">Click a flask on the canvas or press 1-4.</div>
+          <div id="inspector-content" class="hidden">
+            <div class="kv"><span>Flask</span><strong id="insp-name">—</strong></div>
+            <div class="kv"><span>Vapor %</span><strong id="insp-vapor">—</strong></div>
+            <div class="kv"><span>Target %</span><strong id="insp-target">—</strong></div>
+            <div class="kv"><span>Temp</span><strong id="insp-temp">—</strong></div>
+            <div class="temp-bar-wrap">
+              <div id="insp-temp-bar" class="temp-bar"></div>
+            </div>
+            <div class="control-grid">
+              <button id="act-condense-up" class="btn btn-cmd" type="button">Condense +15% (W/↑)</button>
+              <button id="act-condense-dn" class="btn btn-cmd" type="button">Bleed -15% (S/↓)</button>
+              <button id="act-vent" class="btn btn-cmd" type="button">Cool Vent -22° (C)</button>
+              <button id="act-route" class="btn btn-cmd" type="button">Pulse Hyphae (Space)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Legend & Rules</h2>
+          <ul class="legend">
+            <li><span class="dot cyan"></span> <strong>Exact Match (±2%)</strong> refunds +2 moves & locks purity.</li>
+            <li><span class="dot amber"></span> <strong>Condensing</strong> adds heat; ≥100°C overheats the flask.</li>
+            <li><span class="dot crimson"></span> <strong>Dormant Spores</strong> block/rupture on contact; cycle in Lvl 2.</li>
+            <li><span class="dot emerald"></span> <strong>Hyphae Pulse</strong> transfers 10% vapor along active links.</li>
+          </ul>
+          <p class="tiny-note">Keys: Click/1-4 select, W/S or ↑/↓ adjust, C cool, Space pulse, R restart.</p>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
