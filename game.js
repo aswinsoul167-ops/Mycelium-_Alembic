@@ -427,8 +427,19 @@
       ctx.clip();
 
       const fillH = (f.vapor / 100) * (f.r * 2);
+      const surfaceY = f.y + f.r - fillH;
+      const waveAmp = f.locked ? 1.5 : 2 + (f.temp / 100) * 3.5;
+      const waveSpeed = 2.6 + (f.temp / 100) * 3.2;
       ctx.fillStyle = f.locked ? "rgba(56, 224, 184, 0.55)" : "rgba(244, 185, 66, 0.42)";
-      ctx.fillRect(f.x - f.r, f.y + f.r - fillH, f.r * 2, fillH);
+      ctx.beginPath();
+      ctx.moveTo(f.x - f.r, f.y + f.r);
+      for (let wx = -f.r; wx <= f.r; wx += 4) {
+        const wy = surfaceY + Math.sin(state.time * waveSpeed + wx * 0.11 + f.id * 1.3) * waveAmp;
+        ctx.lineTo(f.x + wx, wy);
+      }
+      ctx.lineTo(f.x + f.r, f.y + f.r);
+      ctx.closePath();
+      ctx.fill();
 
       // Dashed target vapor indicator line inside the flask
       const targetY = f.y + f.r - (f.target / 100) * (f.r * 2);
