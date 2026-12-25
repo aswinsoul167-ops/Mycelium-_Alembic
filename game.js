@@ -299,6 +299,7 @@
 
     document.getElementById("btn-stage1").classList.toggle("active", state.stageId === 1);
     document.getElementById("btn-stage2").classList.toggle("active", state.stageId === 2);
+    document.getElementById("btn-stage3").classList.toggle("active", state.stageId === 3);
 
     const f = state.flasks[state.selectedId];
     if (!f) {
@@ -499,6 +500,7 @@
 
   document.getElementById("btn-stage1").addEventListener("click", () => cloneLevel(1));
   document.getElementById("btn-stage2").addEventListener("click", () => cloneLevel(2));
+  document.getElementById("btn-stage3").addEventListener("click", () => cloneLevel(3));
   document.getElementById("btn-restart").addEventListener("click", () => cloneLevel(state.stageId));
 
   overlayRetry.addEventListener("click", () => cloneLevel(state.stageId));
@@ -512,7 +514,7 @@
 
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
-    if (["1", "2", "3", "4"].includes(k)) {
+    if (["1", "2", "3", "4", "5"].includes(k)) {
       const idx = Number(k) - 1;
       if (idx < state.flasks.length) {
         state.selectedId = idx;
