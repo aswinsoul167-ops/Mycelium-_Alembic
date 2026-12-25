@@ -22,6 +22,7 @@
   const inspTarget = document.getElementById("insp-target");
   const inspTemp = document.getElementById("insp-temp");
   const inspTempBar = document.getElementById("insp-temp-bar");
+  const actionLogEl = document.getElementById("action-log");
 
   const LEVELS = {
     1: {
@@ -171,8 +172,14 @@
       vy: -8 - (i % 5) * 3,
       phase: i * 0.9
     })),
-    history: []
+    history: [],
+    actionLog: []
   };
+
+  function logAction(text, tone = "neutral") {
+    state.actionLog.unshift({ text, tone });
+    if (state.actionLog.length > 5) state.actionLog.pop();
+  }
 
   function cloneLevel(id) {
     const src = LEVELS[id];
@@ -189,6 +196,7 @@
     state.floatTexts = [];
     state.pulses = [];
     state.history = [];
+    state.actionLog = [];
     levelBrief.textContent = src.brief;
     hideOverlay();
     evaluateMatches(false);
@@ -311,6 +319,7 @@
     hideOverlay();
     const f = state.flasks[state.selectedId];
     if (f) spawnFloat(f.x, f.y - 50, "UNDO", "#9bc4ba");
+    logAction("Undo previous move", "neutral");
     syncHUD();
   }
 
@@ -334,6 +343,7 @@
       spawnFloat(f.x, f.y - 54, "SPORE RUPTURE! +28°C", "#ff5c6c");
       spawnParticles(f.x, f.y, "#ff5c6c", 22);
       playTone(165, 0.22, "sawtooth", 0.07, 85);
+      logAction(`${f.name}: Spore rupture (+28°C)`, "danger");
       checkLoseConditions();
       syncHUD();
       return;
@@ -345,17 +355,20 @@
       state.moves -= 1;
       spawnFloat(f.x, f.y - 50, "+15% / +18°C", "#f4b942");
       playTone(300, 0.08, "sine", 0.05, 420);
+      logAction(`${f.name}: Condense +15%`, "warn");
     } else if (kind === "condense_dn") {
       f.vapor = Math.max(0, f.vapor - 15);
       f.temp = Math.min(120, f.temp + 10);
       state.moves -= 1;
       spawnFloat(f.x, f.y - 50, "-15% / +10°C", "#f4b942");
       playTone(340, 0.08, "sine", 0.05, 220);
+      logAction(`${f.name}: Bleed -15%`, "warn");
     } else if (kind === "vent") {
       f.temp = Math.max(15, f.temp - 22);
       state.moves -= 1;
       spawnFloat(f.x, f.y - 50, "VENT -22°C", "#5be584");
       playTone(460, 0.14, "sine", 0.04, 180);
+      logAction(`${f.name}: Cool Vent -22°C`, "ok");
     } else if (kind === "pulse") {
       const neighbors = state.links
         .filter(([a, b]) => a === f.id || b === f.id)
@@ -379,6 +392,7 @@
       state.moves -= 1;
       spawnFloat(f.x, f.y - 50, "HYPHAE PULSE", "#5be584");
       playTone(420, 0.11, "triangle", 0.05, 640);
+      logAction(`${f.name}: Pulse → ${neighbors.length} link${neighbors.length > 1 ? "s" : ""}`, "ok");
     }
 
     // Passive slight cooling on non-selected flasks
@@ -429,6 +443,23 @@
       inspTarget.textContent = `${f.target}%`;
       inspTemp.textContent = `${Math.round(f.temp)}°C`;
       inspTempBar.style.width = `${Math.min(100, Math.max(0, f.temp))}%`;
+    }
+
+    if (actionLogEl) {
+      actionLogEl.innerHTML = "";
+      if (state.actionLog.length === 0) {
+        const li = document.createElement("li");
+        li.className = "muted";
+        li.textContent = "No actions yet.";
+        actionLogEl.appendChild(li);
+      } else {
+        for (const entry of state.actionLog) {
+          const li = document.createElement("li");
+          li.className = `log-${entry.tone}`;
+          li.textContent = entry.text;
+          actionLogEl.appendChild(li);
+        }
+      }
     }
   }
 
