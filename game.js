@@ -163,6 +163,7 @@
     spores: [],
     particles: [],
     floatTexts: [],
+    pulses: [],
     history: []
   };
 
@@ -179,6 +180,7 @@
     state.spores = src.spores.map(s => ({ ...s }));
     state.particles = [];
     state.floatTexts = [];
+    state.pulses = [];
     state.history = [];
     levelBrief.textContent = src.brief;
     hideOverlay();
@@ -365,6 +367,7 @@
         nf.vapor = Math.min(100, nf.vapor + each);
         nf.temp = Math.min(120, nf.temp + 5);
         spawnParticles(nf.x, nf.y, "#5be584", 8);
+        state.pulses.push({ from: f.id, to: nId, t: 0, speed: 2.2 });
       }
       state.moves -= 1;
       spawnFloat(f.x, f.y - 50, "HYPHAE PULSE", "#5be584");
@@ -454,6 +457,12 @@
       t.life -= dt;
       if (t.life <= 0) state.floatTexts.splice(i, 1);
     }
+
+    for (let i = state.pulses.length - 1; i >= 0; i--) {
+      const p = state.pulses[i];
+      p.t += p.speed * dt;
+      if (p.t >= 1) state.pulses.splice(i, 1);
+    }
   }
 
   function draw() {
@@ -487,6 +496,26 @@
       const cy = (1 - t) * (1 - t) * fa.y + 2 * (1 - t) * t * ((fa.y + fb.y) / 2 + 26) + t * t * fb.y;
       ctx.fillStyle = "#5be584";
       ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // Active hyphae pulse energy bursts
+    for (const p of state.pulses) {
+      const fa = state.flasks[p.from];
+      const fb = state.flasks[p.to];
+      if (!fa || !fb) continue;
+      const mx = (fa.x + fb.x) / 2;
+      const my = (fa.y + fb.y) / 2 + 26;
+      const u = 1 - p.t;
+      const bx = u * u * fa.x + 2 * u * p.t * mx + p.t * p.t * fb.x;
+      const by = u * u * fa.y + 2 * u * p.t * my + p.t * p.t * fb.y;
+      ctx.save();
+      const burstGrad = ctx.createRadialGradient(bx, by, 2, bx, by, 16);
+      burstGrad.addColorStop(0, "#e4f3ee");
+      burstGrad.addColorStop(0.4, "#38e0b8");
+      burstGrad.addColorStop(1, "rgba(56, 224, 184, 0)");
+      ctx.fillStyle = burstGrad;
+      ctx.beginPath(); ctx.arc(bx, by, 16, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
 
