@@ -97,6 +97,38 @@
   };
   const TOTAL_STAGES = Object.keys(LEVELS).length;
 
+  // Lightweight synthesized Web Audio feedback (zero external assets)
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function playTone(freq, duration = 0.09, type = "sine", gainVal = 0.06, slideTo = null) {
+    if (!soundEnabled) return;
+    try {
+      if (!audioCtx) {
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtor) return;
+        audioCtx = new AudioCtor();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo !== null) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + duration);
+      }
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    } catch (_) {
+      // Ignore audio errors on restricted devices
+    }
+  }
+
   const state = {
     stageId: 1,
     moves: 14,
@@ -176,6 +208,7 @@
           state.moves += 2;
           spawnFloat(f.x, f.y - 58, "EXACT +2 MOVES", "#38e0b8");
           spawnParticles(f.x, f.y, "#38e0b8", 18);
+          playTone(587, 0.12, "triangle", 0.07, 880);
         }
       } else if (!exact) {
         f.locked = false;
@@ -185,6 +218,8 @@
 
     if (lockedCount === state.flasks.length) {
       state.status = "win";
+      playTone(523, 0.14, "triangle", 0.08, 784);
+      setTimeout(() => playTone(659, 0.18, "triangle", 0.08, 1046), 110);
       if (state.stageId < TOTAL_STAGES) {
         const nextStage = state.stageId + 1;
         const msg = state.stageId === 1
@@ -203,6 +238,7 @@
         state.status = "lose";
         state.failReason = `${f.name} overheated (${Math.round(f.temp)}°C).`;
         showOverlay("lose", "Flask Overheated", state.failReason, "Retry Level");
+        playTone(190, 0.28, "sawtooth", 0.06, 90);
         return true;
       }
     }
@@ -268,6 +304,7 @@
       state.moves = Math.max(0, state.moves - 2);
       spawnFloat(f.x, f.y - 54, "SPORE RUPTURE! +28°C", "#ff5c6c");
       spawnParticles(f.x, f.y, "#ff5c6c", 22);
+      playTone(165, 0.22, "sawtooth", 0.07, 85);
       checkLoseConditions();
       syncHUD();
       return;
@@ -278,15 +315,18 @@
       f.temp = Math.min(120, f.temp + 18);
       state.moves -= 1;
       spawnFloat(f.x, f.y - 50, "+15% / +18°C", "#f4b942");
+      playTone(300, 0.08, "sine", 0.05, 420);
     } else if (kind === "condense_dn") {
       f.vapor = Math.max(0, f.vapor - 15);
       f.temp = Math.min(120, f.temp + 10);
       state.moves -= 1;
       spawnFloat(f.x, f.y - 50, "-15% / +10°C", "#f4b942");
+      playTone(340, 0.08, "sine", 0.05, 220);
     } else if (kind === "vent") {
       f.temp = Math.max(15, f.temp - 22);
       state.moves -= 1;
       spawnFloat(f.x, f.y - 50, "VENT -22°C", "#5be584");
+      playTone(460, 0.14, "sine", 0.04, 180);
     } else if (kind === "pulse") {
       const neighbors = state.links
         .filter(([a, b]) => a === f.id || b === f.id)
@@ -308,6 +348,7 @@
       }
       state.moves -= 1;
       spawnFloat(f.x, f.y - 50, "HYPHAE PULSE", "#5be584");
+      playTone(420, 0.11, "triangle", 0.05, 640);
     }
 
     // Passive slight cooling on non-selected flasks
