@@ -101,6 +101,7 @@
     stageId: 1,
     moves: 14,
     selectedId: 0,
+    hoveredId: -1,
     status: "playing", // "playing" | "win" | "lose"
     failReason: "",
     time: 0,
@@ -428,6 +429,15 @@
         ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 16, 0, Math.PI * 2); ctx.fill();
       }
 
+      // Hover highlight ring
+      if (f.id === state.hoveredId && !selected) {
+        ctx.strokeStyle = "rgba(56, 224, 184, 0.45)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 7, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
       // Selection halo
       if (selected) {
         ctx.strokeStyle = "#38e0b8";
@@ -518,6 +528,26 @@
   }
 
   // Input handlers
+  canvas.addEventListener("pointermove", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const sx = (e.clientX - rect.left) * (canvas.width / rect.width);
+    const sy = (e.clientY - rect.top) * (canvas.height / rect.height);
+    let found = -1;
+    for (const f of state.flasks) {
+      if (Math.hypot(sx - f.x, sy - f.y) <= f.r + 10) {
+        found = f.id;
+        break;
+      }
+    }
+    state.hoveredId = found;
+    canvas.style.cursor = found >= 0 ? "pointer" : "default";
+  });
+
+  canvas.addEventListener("pointerleave", () => {
+    state.hoveredId = -1;
+    canvas.style.cursor = "default";
+  });
+
   canvas.addEventListener("pointerdown", (e) => {
     const rect = canvas.getBoundingClientRect();
     const sx = (e.clientX - rect.left) * (canvas.width / rect.width);
