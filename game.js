@@ -103,6 +103,7 @@
     selectedId: 0,
     hoveredId: -1,
     status: "playing", // "playing" | "win" | "lose"
+    paused: false,
     failReason: "",
     time: 0,
     flasks: [],
@@ -119,6 +120,7 @@
     state.moves = src.moves;
     state.selectedId = 0;
     state.status = "playing";
+    state.paused = false;
     state.failReason = "";
     state.flasks = src.flasks.map(f => ({ ...f }));
     state.links = src.links.map(l => [...l]);
@@ -239,6 +241,7 @@
     state.selectedId = prev.selectedId;
     state.flasks = prev.flasks.map(f => ({ ...f }));
     state.status = "playing";
+    state.paused = false;
     state.failReason = "";
     hideOverlay();
     const f = state.flasks[state.selectedId];
@@ -246,8 +249,14 @@
     syncHUD();
   }
 
-  function applyAction(kind) {
+  function togglePause() {
     if (state.status !== "playing") return;
+    state.paused = !state.paused;
+    syncHUD();
+  }
+
+  function applyAction(kind) {
+    if (state.status !== "playing" || state.paused) return;
     const f = state.flasks[state.selectedId];
     if (!f) return;
 
@@ -330,6 +339,11 @@
     document.getElementById("btn-stage1").classList.toggle("active", state.stageId === 1);
     document.getElementById("btn-stage2").classList.toggle("active", state.stageId === 2);
     document.getElementById("btn-stage3").classList.toggle("active", state.stageId === 3);
+    const pauseBtn = document.getElementById("btn-pause");
+    if (pauseBtn) {
+      pauseBtn.textContent = state.paused ? "Resume (P)" : "Pause (P)";
+      pauseBtn.classList.toggle("active", state.paused);
+    }
 
     const f = state.flasks[state.selectedId];
     if (!f) {
@@ -347,6 +361,7 @@
   }
 
   function update(dt) {
+    if (state.paused) return;
     state.time += dt;
 
     for (const s of state.spores) {
@@ -545,6 +560,20 @@
       ctx.fillText(t.text, t.x, t.y);
       ctx.restore();
     }
+
+    if (state.paused && state.status === "playing") {
+      ctx.save();
+      ctx.fillStyle = "rgba(5, 11, 10, 0.52)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#38e0b8";
+      ctx.font = "bold 28px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("PAUSED", canvas.width / 2, canvas.height / 2 - 6);
+      ctx.fillStyle = "#e4f3ee";
+      ctx.font = "13px sans-serif";
+      ctx.fillText("Press P or click Resume to continue", canvas.width / 2, canvas.height / 2 + 22);
+      ctx.restore();
+    }
   }
 
   let lastTs = performance.now();
@@ -599,6 +628,7 @@
   document.getElementById("btn-stage2").addEventListener("click", () => cloneLevel(2));
   document.getElementById("btn-stage3").addEventListener("click", () => cloneLevel(3));
   document.getElementById("btn-undo").addEventListener("click", () => undoMove());
+  document.getElementById("btn-pause").addEventListener("click", () => togglePause());
   document.getElementById("btn-restart").addEventListener("click", () => cloneLevel(state.stageId));
 
   overlayRetry.addEventListener("click", () => cloneLevel(state.stageId));
@@ -632,6 +662,9 @@
     } else if (k === "z") {
       e.preventDefault();
       undoMove();
+    } else if (k === "p") {
+      e.preventDefault();
+      togglePause();
     } else if (k === "r") {
       cloneLevel(state.stageId);
     }
