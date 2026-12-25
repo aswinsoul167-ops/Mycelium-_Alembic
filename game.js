@@ -429,6 +429,17 @@
       const fillH = (f.vapor / 100) * (f.r * 2);
       ctx.fillStyle = f.locked ? "rgba(56, 224, 184, 0.55)" : "rgba(244, 185, 66, 0.42)";
       ctx.fillRect(f.x - f.r, f.y + f.r - fillH, f.r * 2, fillH);
+
+      // Dashed target vapor indicator line inside the flask
+      const targetY = f.y + f.r - (f.target / 100) * (f.r * 2);
+      ctx.strokeStyle = f.locked ? "#38e0b8" : "rgba(228, 243, 238, 0.78)";
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(f.x - f.r, targetY);
+      ctx.lineTo(f.x + f.r, targetY);
+      ctx.stroke();
+      ctx.setLineDash([]);
       ctx.restore();
 
       // Outer glass ring (color reflects temp)
