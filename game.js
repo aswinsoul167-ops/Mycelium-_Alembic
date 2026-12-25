@@ -631,6 +631,25 @@
       ctx.restore();
     }
 
+    // Spore danger telegraph on selected flask
+    const activeFlask = state.flasks[state.selectedId];
+    if (activeFlask && state.status === "playing") {
+      const threat = sporeCollisionOnFlask(activeFlask);
+      if (threat) {
+        const pulse = 0.5 + 0.5 * Math.sin(state.time * 12);
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 92, 108, ${0.45 + pulse * 0.45})`;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(activeFlask.x, activeFlask.y);
+        ctx.lineTo(threat.x, threat.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+    }
+
     // Alembic flasks
     for (const f of state.flasks) {
       const selected = f.id === state.selectedId;
