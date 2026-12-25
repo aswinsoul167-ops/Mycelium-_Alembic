@@ -99,7 +99,27 @@
 
   // Lightweight synthesized Web Audio feedback (zero external assets)
   let audioCtx = null;
+  const SOUND_KEY = "myco-alembic-sfx";
   let soundEnabled = true;
+  try {
+    soundEnabled = localStorage.getItem(SOUND_KEY) !== "off";
+  } catch (_) {}
+
+  function toggleSound() {
+    soundEnabled = !soundEnabled;
+    try {
+      localStorage.setItem(SOUND_KEY, soundEnabled ? "on" : "off");
+    } catch (_) {}
+    syncSoundButton();
+    if (soundEnabled) playTone(520, 0.06, "sine", 0.04);
+  }
+
+  function syncSoundButton() {
+    const btn = document.getElementById("btn-sound");
+    if (!btn) return;
+    btn.textContent = soundEnabled ? "SFX: On (M)" : "SFX: Off (M)";
+    btn.classList.toggle("active", !soundEnabled);
+  }
 
   function playTone(freq, duration = 0.09, type = "sine", gainVal = 0.06, slideTo = null) {
     if (!soundEnabled) return;
@@ -385,6 +405,7 @@
       pauseBtn.textContent = state.paused ? "Resume (P)" : "Pause (P)";
       pauseBtn.classList.toggle("active", state.paused);
     }
+    syncSoundButton();
 
     const f = state.flasks[state.selectedId];
     if (!f) {
@@ -670,6 +691,7 @@
   document.getElementById("btn-stage3").addEventListener("click", () => cloneLevel(3));
   document.getElementById("btn-undo").addEventListener("click", () => undoMove());
   document.getElementById("btn-pause").addEventListener("click", () => togglePause());
+  document.getElementById("btn-sound").addEventListener("click", () => toggleSound());
   document.getElementById("btn-restart").addEventListener("click", () => cloneLevel(state.stageId));
 
   overlayRetry.addEventListener("click", () => cloneLevel(state.stageId));
@@ -706,6 +728,9 @@
     } else if (k === "p") {
       e.preventDefault();
       togglePause();
+    } else if (k === "m") {
+      e.preventDefault();
+      toggleSound();
     } else if (k === "r") {
       cloneLevel(state.stageId);
     }
