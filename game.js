@@ -65,8 +65,37 @@
         { x: 545, y: 290, r: 25, baseX: 545, baseY: 290, ampX: 48, ampY: -50, speed: 1.7, phase: 1.8, active: true },
         { x: 735, y: 295, r: 24, baseX: 735, baseY: 295, ampX: 30, ampY: 45, speed: 1.2, phase: 3.1, active: true }
       ]
+    },
+    3: {
+      id: 3,
+      name: "Stage 3 — Thermal Labyrinth",
+      moves: 18,
+      brief: "Master chamber: balance 5 interconnected flasks across a dense hyphae web while four pulsing spores sweep the lanes. Use Cool Vent and Hyphae Pulse strategically!",
+      flasks: [
+        { id: 0, name: "Flask A", x: 165, y: 155, r: 38, vapor: 25, target: 70, temp: 46, locked: false },
+        { id: 1, name: "Flask B", x: 480, y: 120, r: 38, vapor: 90, target: 45, temp: 50, locked: false },
+        { id: 2, name: "Flask C", x: 795, y: 155, r: 38, vapor: 15, target: 60, temp: 42, locked: false },
+        { id: 3, name: "Flask D", x: 315, y: 425, r: 38, vapor: 80, target: 35, temp: 54, locked: false },
+        { id: 4, name: "Flask E", x: 645, y: 425, r: 38, vapor: 40, target: 85, temp: 48, locked: false }
+      ],
+      links: [
+        [0, 1],
+        [1, 2],
+        [0, 3],
+        [3, 4],
+        [4, 2],
+        [1, 3],
+        [1, 4]
+      ],
+      spores: [
+        { x: 245, y: 285, r: 22, baseX: 245, baseY: 285, ampX: 46, ampY: 50, speed: 1.5, phase: 0.4, active: true },
+        { x: 480, y: 270, r: 24, baseX: 480, baseY: 270, ampX: 60, ampY: 42, speed: 1.8, phase: 1.6, active: true },
+        { x: 715, y: 285, r: 22, baseX: 715, baseY: 285, ampX: 46, ampY: -50, speed: 1.4, phase: 2.8, active: true },
+        { x: 480, y: 445, r: 20, baseX: 480, baseY: 445, ampX: 75, ampY: 24, speed: 1.6, phase: 4.1, active: true }
+      ]
     }
   };
+  const TOTAL_STAGES = Object.keys(LEVELS).length;
 
   const state = {
     stageId: 1,
@@ -151,8 +180,12 @@
 
     if (lockedCount === state.flasks.length) {
       state.status = "win";
-      if (state.stageId === 1) {
-        showOverlay("win", "Stage 1 Isolated", "Basic alembic alignment verified. Ready for the cycling spore finale.", "Launch Stage 2");
+      if (state.stageId < TOTAL_STAGES) {
+        const nextStage = state.stageId + 1;
+        const msg = state.stageId === 1
+          ? "Basic alembic alignment verified. Ready for the cycling spore finale."
+          : "Cycling spores mastered. Enter the Thermal Labyrinth!";
+        showOverlay("win", `Stage ${state.stageId} Isolated`, msg, `Launch Stage ${nextStage}`);
       } else {
         showOverlay("win", "Grove Purified", "All subterranean elixirs isolated without thermal rupture!", "Replay Stage 1");
       }
@@ -253,7 +286,7 @@
   }
 
   function syncHUD() {
-    hudStage.textContent = `${state.stageId} / 2`;
+    hudStage.textContent = `${state.stageId} / ${TOTAL_STAGES}`;
     hudMoves.textContent = String(state.moves);
     hudMoves.style.color = state.moves <= 3 ? "#ff5c6c" : "#e4f3ee";
 
@@ -290,8 +323,8 @@
         s.x = s.baseX + Math.sin(state.time * s.speed + s.phase) * s.ampX;
         s.y = s.baseY + Math.cos(state.time * s.speed * 0.8 + s.phase) * s.ampY;
       }
-      // Subtle dormancy cycle in Stage 2
-      if (state.stageId === 2) {
+      // Subtle dormancy cycle in Stage 2+
+      if (state.stageId >= 2) {
         const cycle = Math.sin(state.time * 0.85 + s.phase);
         s.active = cycle > -0.65;
       } else {
@@ -471,7 +504,7 @@
   overlayRetry.addEventListener("click", () => cloneLevel(state.stageId));
   overlayPrimary.addEventListener("click", () => {
     if (state.status === "win") {
-      cloneLevel(state.stageId === 1 ? 2 : 1);
+      cloneLevel(state.stageId < TOTAL_STAGES ? state.stageId + 1 : 1);
     } else {
       cloneLevel(state.stageId);
     }
