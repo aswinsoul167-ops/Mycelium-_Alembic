@@ -412,6 +412,22 @@
       const selected = f.id === state.selectedId;
       ctx.save();
 
+      // Thermal warning pulse or locked purity glow
+      if (f.temp >= 75) {
+        const pulse = 0.5 + 0.5 * Math.sin(state.time * 9);
+        const warnGrad = ctx.createRadialGradient(f.x, f.y, f.r - 4, f.x, f.y, f.r + 20 + pulse * 8);
+        warnGrad.addColorStop(0, "rgba(255, 92, 108, 0.38)");
+        warnGrad.addColorStop(1, "rgba(255, 92, 108, 0)");
+        ctx.fillStyle = warnGrad;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 20 + pulse * 8, 0, Math.PI * 2); ctx.fill();
+      } else if (f.locked) {
+        const okGrad = ctx.createRadialGradient(f.x, f.y, f.r - 4, f.x, f.y, f.r + 16);
+        okGrad.addColorStop(0, "rgba(56, 224, 184, 0.25)");
+        okGrad.addColorStop(1, "rgba(56, 224, 184, 0)");
+        ctx.fillStyle = okGrad;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 16, 0, Math.PI * 2); ctx.fill();
+      }
+
       // Selection halo
       if (selected) {
         ctx.strokeStyle = "#38e0b8";
