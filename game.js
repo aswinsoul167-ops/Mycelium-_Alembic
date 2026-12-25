@@ -164,8 +164,7 @@
       if (f.temp >= 100) {
         state.status = "lose";
         state.failReason = `${f.name} overheated (${Math.round(f.temp)}°C).`;
-        showOverlay("lose", "Flask Overheated", state.failReason, "Next Stage");
-        overlayPrimary.textContent = "Retry Level";
+        showOverlay("lose", "Flask Overheated", state.failReason, "Retry Level");
         return true;
       }
     }
