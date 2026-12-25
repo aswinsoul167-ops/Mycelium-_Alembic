@@ -164,6 +164,13 @@
     particles: [],
     floatTexts: [],
     pulses: [],
+    motes: Array.from({ length: 28 }, (_, i) => ({
+      x: (i * 97) % 960,
+      y: (i * 143) % 580,
+      r: 1 + (i % 3) * 0.7,
+      vy: -8 - (i % 5) * 3,
+      phase: i * 0.9
+    })),
     history: []
   };
 
@@ -463,6 +470,17 @@
       p.t += p.speed * dt;
       if (p.t >= 1) state.pulses.splice(i, 1);
     }
+
+    for (const m of state.motes) {
+      m.y += m.vy * dt;
+      m.x += Math.sin(state.time * 0.7 + m.phase) * 8 * dt;
+      if (m.y < -10) {
+        m.y = canvas.height + 10;
+        m.x = Math.random() * canvas.width;
+      }
+      if (m.x < -10) m.x = canvas.width + 10;
+      if (m.x > canvas.width + 10) m.x = -10;
+    }
   }
 
   function draw() {
@@ -476,6 +494,15 @@
     }
     for (let y = 0; y < canvas.height; y += 48) {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+    }
+
+    // Ambient bioluminescent spore motes
+    for (const m of state.motes) {
+      const alpha = 0.14 + 0.12 * Math.sin(state.time * 1.6 + m.phase);
+      ctx.fillStyle = `rgba(56, 224, 184, ${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // Hyphae links
